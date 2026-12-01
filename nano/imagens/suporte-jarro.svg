@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+  <defs>
+    <linearGradient id="f" x2="1" y2="1"><stop stop-color="#f8f6ee"/><stop offset="1" stop-color="#d9e3d6"/></linearGradient>
+    <linearGradient id="vaso"><stop stop-color="#a79b88"/><stop offset=".5" stop-color="#e9e4d8"/><stop offset="1" stop-color="#a69d8d"/></linearGradient>
+    <g id="flor"><circle cy="-11" r="11" fill="#fffdf3"/><circle cx="11" r="11" fill="#fffdf3"/><circle cy="11" r="11" fill="#f3efe3"/><circle cx="-11" r="11" fill="#fffdf3"/><circle r="5" fill="#d5b66e"/></g>
+  </defs>
+  <rect width="640" height="480" fill="url(#f)"/>
+  <ellipse cx="320" cy="403" rx="167" ry="16" fill="#183724" opacity=".12"/>
+  <path d="M320 244v-78m0 65-42-66m42 66 44-74m-44 66-62-23m62 28 62-34" stroke="#718a6d" stroke-width="5" fill="none"/>
+  <g fill="#739472"><ellipse cx="289" cy="202" rx="12" ry="28" transform="rotate(-48 289 202)"/><ellipse cx="350" cy="201" rx="12" ry="28" transform="rotate(48 350 201)"/><ellipse cx="299" cy="175" rx="10" ry="23" transform="rotate(-35 299 175)"/><ellipse cx="344" cy="171" rx="10" ry="23" transform="rotate(35 344 171)"/></g>
+  <use href="#flor" x="320" y="133"/><use href="#flor" x="275" y="155"/><use href="#flor" x="365" y="152"/><use href="#flor" x="250" y="187"/><use href="#flor" x="390" y="184"/><use href="#flor" x="320" y="180"/>
+  <path d="M256 229h128l-15 93c-3 17-17 26-49 26s-46-9-49-26Z" fill="url(#vaso)" stroke="#b1aa9c" stroke-width="3"/>
+  <ellipse cx="320" cy="229" rx="64" ry="11" fill="#eae6d9" stroke="#aaa395" stroke-width="3"/>
+  <ellipse cx="320" cy="230" rx="50" ry="6" fill="#a4b09b"/>
+  <g fill="none" stroke="#8f805f" stroke-width="8" stroke-linecap="round"><ellipse cx="320" cy="251" rx="76" ry="15"/><path d="M253 258 238 388m149-130 15 130M238 388h164M320 266v122"/></g>
+  <path d="M224 393h192" stroke="#8f805f" stroke-width="10" stroke-linecap="round"/>
+</svg>
