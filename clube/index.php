@@ -15,7 +15,7 @@ if (!empty($_SESSION['forcar_troca_senha'])) {
 $idUsuario = (int) $_SESSION['usuario_id'];
 $nomeUsuario = $_SESSION['usuario_nome'] ?? 'Cliente';
 
-$contratos = dbQuery('SELECT vp.nome_produto FROM adm_clientes_produtos cp LEFT JOIN vitrine_produtos vp ON vp.id = cp.id_vitrine_produto WHERE cp.id_cliente = :id ORDER BY cp.data_contratacao DESC LIMIT 1', ['id' => $idUsuario]);
+$contratos = dbQuery('SELECT vp.nome_produto FROM adm_clientes_produtos cp LEFT JOIN produtos vp ON vp.id = cp.id_vitrine_produto WHERE cp.id_cliente = :id ORDER BY cp.data_contratacao DESC LIMIT 1', ['id' => $idUsuario]);
 $nomePlano = trim((string) ($contratos[0]['nome_produto'] ?? '')) ?: 'Plano não identificado';
 
 $consultaSaldo = dbQuery('SELECT saldo_moedas FROM gamificacao_saldo WHERE id_cliente = :id_cliente ORDER BY data_atualizacao DESC LIMIT 1', ['id_cliente' => $idUsuario]);

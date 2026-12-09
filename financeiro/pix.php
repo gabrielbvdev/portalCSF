@@ -40,6 +40,8 @@ if ($codigo === null) {
     responder(502, ['sucesso' => false, 'mensagem' => 'Não foi possível gerar o Pix agora. Tente novamente em instantes.']);
 }
 
-dbQuery('UPDATE adm_pagamentos SET codigo_pix = :codigo, metodo_pagamento = :metodo WHERE id = :id', ['codigo' => $codigo, 'metodo' => 'pix', 'id' => (int) $fatura['id']]);
+if (dbQuery('UPDATE adm_pagamentos SET codigo_pix = :codigo, metodo_pagamento = :metodo WHERE id = :id', ['codigo' => $codigo, 'metodo' => 'pix', 'id' => (int) $fatura['id']]) === false) {
+    responder(500, ['sucesso' => false, 'mensagem' => 'Não foi possível salvar o Pix agora. Tente novamente em instantes.']);
+}
 
 responder(200, ['sucesso' => true, 'codigo' => $codigo]);

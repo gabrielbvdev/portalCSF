@@ -70,7 +70,7 @@ function salvarClienteDoIvertex(array $dados, string $senhaInicial): ?int
     }
 
     $gravou = dbQuery(
-        'INSERT INTO adm_clientes (id_ivertex, cpf, nome_completo, email, telefone, data_nascimento, senha_hash, deve_trocar_senha, status, plano_atual, ultimo_acesso) VALUES (:id_ivertex, :cpf, :nome_completo, :email, :telefone, :data_nascimento, :senha_hash, :deve_trocar_senha, :status, :plano_atual, NOW())',
+        'INSERT INTO adm_clientes (id_ivertex, cpf, nome_completo, email, telefone, data_nascimento, senha_hash, possui_login, deve_trocar_senha, status, plano_atual, ultimo_acesso) VALUES (:id_ivertex, :cpf, :nome_completo, :email, :telefone, :data_nascimento, :senha_hash, 1, :deve_trocar_senha, :status, :plano_atual, NOW())',
         [
             'id_ivertex' => $dados['id_ivertex'] ?? null,
             'cpf' => $cpf,
@@ -98,13 +98,13 @@ function garantirProduto(string $nome): int
 {
     $rotulo = trim($nome) !== '' ? trim($nome) : 'Plano familiar';
 
-    $produtos = dbQuery('SELECT id FROM vitrine_produtos WHERE nome_produto = :nome_produto LIMIT 1', ['nome_produto' => $rotulo]);
+    $produtos = dbQuery('SELECT id FROM produtos WHERE nome_produto = :nome_produto LIMIT 1', ['nome_produto' => $rotulo]);
     if (!empty($produtos)) {
         return (int) $produtos[0]['id'];
     }
 
     dbQuery(
-        'INSERT INTO vitrine_produtos (nome_produto, tipo_produto, descricao, preco, ativo) VALUES (:nome_produto, :tipo_produto, :descricao, :preco, :ativo)',
+        'INSERT INTO produtos (nome_produto, tipo_produto, descricao, preco, ativo) VALUES (:nome_produto, :tipo_produto, :descricao, :preco, :ativo)',
         [
             'nome_produto' => $rotulo,
             'tipo_produto' => 'plano_familiar',
@@ -114,7 +114,7 @@ function garantirProduto(string $nome): int
         ]
     );
 
-    $produtos = dbQuery('SELECT id FROM vitrine_produtos WHERE nome_produto = :nome_produto LIMIT 1', ['nome_produto' => $rotulo]);
+    $produtos = dbQuery('SELECT id FROM produtos WHERE nome_produto = :nome_produto LIMIT 1', ['nome_produto' => $rotulo]);
     if (empty($produtos)) {
         throw new RuntimeException('Não foi possível cadastrar o produto "' . $rotulo . '".');
     }
@@ -266,6 +266,10 @@ try {
     $usuario = buscarClientePorCpf($cpf);
 
     if ($usuario) {
+        if ((int) $usuario['possui_login'] !== 1) {
+            responderJson(401, ['sucesso' => false, 'mensagem' => 'CPF ou senha inválidos.']);
+        }
+
         $precisaTrocarSenha = usuarioPrecisaTrocarSenha($usuario);
         $senhaValida = password_verify($senha, $usuario['senha_hash']) || ($precisaTrocarSenha && $senha === $senhaPrimeiroAcesso);
         if (!$senhaValida) {

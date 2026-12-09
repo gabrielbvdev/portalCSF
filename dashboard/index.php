@@ -15,7 +15,7 @@ $usuario = $usuarios[0] ?? null;
 $exigeTrocaSenha = !empty($_SESSION['forcar_troca_senha'])
     || ($usuario !== null && ((int) $usuario['deve_trocar_senha'] === 1 || trim((string) $usuario['senha_hash']) === ''));
 
-$contratos = dbQuery('SELECT cp.*, vp.nome_produto, vp.tipo_produto FROM adm_clientes_produtos cp LEFT JOIN vitrine_produtos vp ON vp.id = cp.id_vitrine_produto WHERE cp.id_cliente = :id_cliente ORDER BY cp.data_contratacao DESC LIMIT 1', ['id_cliente' => $idUsuario]);
+$contratos = dbQuery('SELECT cp.*, vp.nome_produto, vp.tipo_produto FROM adm_clientes_produtos cp LEFT JOIN produtos vp ON vp.id = cp.id_vitrine_produto WHERE cp.id_cliente = :id_cliente ORDER BY cp.data_contratacao DESC LIMIT 1', ['id_cliente' => $idUsuario]);
 $contrato = $contratos[0] ?? null;
 
 $nomePlano = trim((string) ($contrato['nome_produto'] ?? '')) ?: 'Plano não identificado';
@@ -27,9 +27,9 @@ $pagamentos = dbQuery('SELECT * FROM adm_pagamentos WHERE id_cliente = :id_clien
 
 $proximaFatura = null;
 foreach ($pagamentos as $pagamento) {
-    $statusPagamento = trim((string) ($pagamento['status_pagamento'] ?? ''));
+    $statusPagamento = mb_strtolower(trim((string) ($pagamento['status_pagamento'] ?? '')));
     $vencimento = trim((string) ($pagamento['data_vencimento'] ?? ''));
-    if (in_array($statusPagamento, ['pendente', 'Em Atraso', 'A Receber'], true) && $vencimento !== '') {
+    if (in_array($statusPagamento, ['pendente', 'vencido', 'em atraso', 'a receber'], true) && $vencimento !== '') {
         $proximaFatura = $pagamento;
         break;
     }
