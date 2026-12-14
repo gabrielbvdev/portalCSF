@@ -44,6 +44,7 @@ $modalPrimeiroAcesso = modal(
 
 $imagemLogo = imagem('logo_verde.png', APP_NOME, 'h-16 w-auto object-contain');
 $botaoPrimeiroAcesso = botao('Primeiro acesso?', 'link', icone: 'fa-solid fa-circle-info', atributos: ['data-abrir-modal' => 'modalPrimeiroAcesso']);
+$urlLoja = escapar(APP_URL_BASE . '/ecommerce/');
 
 $pagina->html(<<<HTML
     <div class="absolute inset-0 opacity-25">
@@ -60,6 +61,10 @@ $pagina->html(<<<HTML
             </div>
 
             {$formularioLogin}
+
+            <div class="mt-4 text-center text-sm">
+                <a href="{$urlLoja}" class="font-semibold text-marca-primaria hover:underline">Conhecer produtos e serviços</a>
+            </div>
 
             <div class="mt-6 border-t border-gray-200 pt-5 text-center text-xs text-gray-500">{$botaoPrimeiroAcesso}</div>
         </div>

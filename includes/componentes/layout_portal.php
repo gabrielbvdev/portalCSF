@@ -10,6 +10,7 @@ function itensMenuPortal(): array
 {
     return [
         'inicio' => ['rotulo' => 'Início', 'rotuloMobile' => 'Início', 'icone' => 'fa-solid fa-house', 'pasta' => 'dashboard'],
+        'loja' => ['rotulo' => 'Loja', 'rotuloMobile' => 'Loja', 'icone' => 'fa-solid fa-store', 'pasta' => 'ecommerce'],
         'dependentes' => ['rotulo' => 'Dependentes', 'rotuloMobile' => 'Família', 'icone' => 'fa-solid fa-users', 'pasta' => 'dependentes'],
         'financeiro' => ['rotulo' => 'Financeiro', 'rotuloMobile' => 'Faturas', 'icone' => 'fa-solid fa-file-invoice-dollar', 'pasta' => 'financeiro'],
         'clube' => ['rotulo' => 'Clube & Moedas', 'rotuloMobile' => 'Clube', 'icone' => 'fa-solid fa-award', 'pasta' => 'clube'],

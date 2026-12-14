@@ -31,6 +31,13 @@ function usuarioPrecisaTrocarSenha(array $usuario): bool
     return (int) ($usuario['deve_trocar_senha'] ?? 1) === 1 || trim((string) ($usuario['senha_hash'] ?? '')) === '';
 }
 
+function destinoAposLogin(): string
+{
+    return ($_POST['contexto'] ?? '') === 'ecommerce'
+        ? APP_URL_BASE . '/ecommerce/?retomar=1'
+        : APP_URL_BASE . '/dashboard/';
+}
+
 function buscarClientePorCpf(string $cpf): ?array
 {
     $linhas = dbQuery('SELECT * FROM adm_clientes WHERE cpf = :cpf LIMIT 1', ['cpf' => $cpf]);
@@ -52,8 +59,8 @@ function salvarClienteDoIvertex(array $dados, string $senhaInicial): ?int
     if ($existente) {
         $hashExistente = (string) ($existente['senha_hash'] ?? '');
 
-        dbQuery(
-            'UPDATE adm_clientes SET nome_completo = :nome_completo, email = :email, telefone = :telefone, data_nascimento = :data_nascimento, id_ivertex = :id_ivertex, senha_hash = :senha_hash, deve_trocar_senha = :deve_trocar_senha, ultimo_acesso = NOW() WHERE cpf = :cpf',
+        $gravou = dbQuery(
+            'UPDATE adm_clientes SET nome_completo = :nome_completo, email = :email, telefone = :telefone, data_nascimento = :data_nascimento, id_ivertex = :id_ivertex, senha_hash = :senha_hash, possui_login = 1, deve_trocar_senha = :deve_trocar_senha, ultimo_acesso = NOW() WHERE cpf = :cpf',
             [
                 'nome_completo' => $dados['nome_completo'] ?? $existente['nome_completo'],
                 'email' => $dados['email'] ?? $existente['email'],
@@ -65,6 +72,9 @@ function salvarClienteDoIvertex(array $dados, string $senhaInicial): ?int
                 'cpf' => $cpf,
             ]
         );
+        if ($gravou === false) {
+            throw new RuntimeException('Falha ao atualizar o cadastro sincronizado do cliente.');
+        }
 
         return (int) $existente['id'];
     }
@@ -265,11 +275,7 @@ $senhaPrimeiroAcesso = $cpf !== '' ? $cpf : $senha;
 try {
     $usuario = buscarClientePorCpf($cpf);
 
-    if ($usuario) {
-        if ((int) $usuario['possui_login'] !== 1) {
-            responderJson(401, ['sucesso' => false, 'mensagem' => 'CPF ou senha inválidos.']);
-        }
-
+    if ($usuario && (int) ($usuario['possui_login'] ?? 0) === 1) {
         $precisaTrocarSenha = usuarioPrecisaTrocarSenha($usuario);
         $senhaValida = password_verify($senha, $usuario['senha_hash']) || ($precisaTrocarSenha && $senha === $senhaPrimeiroAcesso);
         if (!$senhaValida) {
@@ -280,7 +286,7 @@ try {
 
         responderJson(200, [
             'sucesso' => true,
-            'redirecionar' => APP_URL_BASE . '/dashboard/',
+            'redirecionar' => destinoAposLogin(),
             'mensagem' => $precisaTrocarSenha ? 'Primeiro acesso identificado. Defina sua nova senha.' : 'Login realizado com sucesso.',
         ]);
     }
@@ -311,7 +317,7 @@ try {
 
                 responderJson(200, [
                     'sucesso' => true,
-                    'redirecionar' => APP_URL_BASE . '/dashboard/',
+                    'redirecionar' => destinoAposLogin(),
                     'mensagem' => $precisaTrocarSenha ? 'Primeiro acesso identificado. Defina sua nova senha.' : 'Cadastro sincronizado e login realizado com sucesso.',
                 ]);
             }
