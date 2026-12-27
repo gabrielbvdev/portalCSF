@@ -222,7 +222,7 @@ try {
 
     responderCheckout(201, [
         'sucesso' => true,
-        'redirecionar' => APP_URL_BASE . '/ecommerce/?pedido=' . $pedidoId,
+        'redirecionar' => APP_URL_BASE . '/loja/?pedido=' . $pedidoId,
     ]);
 } catch (DomainException $erro) {
     if (isset($pdo) && $pdo->inTransaction()) {

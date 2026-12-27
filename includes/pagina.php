@@ -128,11 +128,11 @@ HTML;
         const URL_BASE = __URL_BASE__;
 
         function mostrarAlerta(seletor, texto) {
-            $(seletor).text(texto).removeClass('hidden');
+            $(seletor).text(texto).prop('hidden', false).removeClass('hidden');
         }
 
         function ocultarAlerta(seletor) {
-            $(seletor).addClass('hidden').text('');
+            $(seletor).prop('hidden', true).addClass('hidden').text('');
         }
 
         function definirCarregando(seletor, carregando, textoCarregando) {

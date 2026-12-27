@@ -29,17 +29,20 @@ function botao(
         'pilula' => 'rounded-full bg-marca-primaria font-semibold text-white hover:bg-marca-secundaria',
         'link' => 'inline-flex items-center gap-2 font-semibold text-marca-primaria hover:underline',
         'claro' => 'rounded-xl border border-white/30 bg-white/20 font-bold text-white hover:bg-white/30',
+        'contorno' => 'rounded-xl border border-marca-primaria font-bold text-marca-primaria hover:bg-marca-clara',
+        'link-perigo' => 'inline-flex items-center gap-2 font-semibold text-red-700 hover:underline disabled:opacity-50',
     ];
     $tamanhos = [
         'pequeno' => 'px-4 py-2 text-sm',
         'medio' => 'px-5 py-3 text-sm',
         'grande' => 'px-6 py-3.5 text-base',
+        'checkout' => 'px-5 py-4 text-sm',
     ];
 
     $variante = isset($variantes[$variante]) ? $variante : 'primario';
     $classes = $variantes[$variante];
 
-    if ($variante !== 'link') {
+    if (!in_array($variante, ['link', 'link-perigo'], true)) {
         $classes .= ' flex items-center justify-center gap-2 text-center transition disabled:cursor-not-allowed disabled:opacity-60 ' . ($tamanhos[$tamanho] ?? $tamanhos['pequeno']);
         $classes .= $largo ? ' w-full' : ' inline-flex w-fit';
     }

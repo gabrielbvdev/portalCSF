@@ -34,7 +34,7 @@ function usuarioPrecisaTrocarSenha(array $usuario): bool
 function destinoAposLogin(): string
 {
     return ($_POST['contexto'] ?? '') === 'ecommerce'
-        ? APP_URL_BASE . '/ecommerce/?retomar=1'
+        ? APP_URL_BASE . '/loja/?retomar=1'
         : APP_URL_BASE . '/dashboard/';
 }
 

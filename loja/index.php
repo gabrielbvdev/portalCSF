@@ -89,10 +89,8 @@ foreach ($produtos as $produto) {
     if (!preg_match('#^/(?:nano/imagens|assets/img/loja)/[A-Za-z0-9_-]+\.(?:svg|png|jpe?g|webp)$#i', $caminhoImagem)) {
         $caminhoImagem = '/assets/img/favicon-verde.png';
     }
-    $imagem = escapar(APP_URL_BASE . $caminhoImagem);
+    $imagem = APP_URL_BASE . $caminhoImagem;
     $id = (int) $produto['id'];
-    $nome = escapar($produto['nome_produto']);
-    $descricao = escapar($produto['descricao']);
     $preco = escapar('R$ ' . number_format((float) $produto['preco'], 2, ',', '.'));
     $rotuloPreco = $produto['modalidade_cobranca'] === 'recorrente' ? 'Valor mensal' : 'Valor';
     if ((int) $produto['preco_demonstrativo'] === 1) {
@@ -101,29 +99,26 @@ foreach ($produtos as $produto) {
     $periodo = $produto['modalidade_cobranca'] === 'recorrente' ? ' / mês' : '';
     $acao = $secao === 'planos' ? 'Selecionar plano' : 'Continuar';
     $idClasse = $produto['id_classe'] !== null ? (int) $produto['id_classe'] : 0;
-    $nomeClasse = $idClasse ? escapar($produto['nome_classe']) : '';
-    $etiquetaClasse = $idClasse ? '<span class="self-start rounded-full bg-marca-clara px-3 py-1 text-xs font-semibold text-marca-primaria">' . $nomeClasse . '</span>' : '';
+    $nomeClasse = $idClasse ? $produto['nome_classe'] : '';
     if ($idClasse) {
         $gruposCatalogo[$secao][$idSubcategoria]['classes'][$idClasse] = $nomeClasse;
     }
+    $botaoCompra = botao(
+        $acao, classe: 'mt-5', tamanho: 'medio', largo: true, iconeDireita: 'fa-solid fa-arrow-right',
+        atributos: ['data-comprar-produto' => $id, 'aria-label' => $acao . ': ' . $produto['nome_produto']]
+    );
 
-    $gruposCatalogo[$secao][$idSubcategoria]['cards'] .= <<<HTML
-        <article data-classe-produto="{$idClasse}" class="flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-            <div class="h-52 overflow-hidden bg-white"><img src="{$imagem}" alt="Ilustração de {$nome}" class="h-full w-full object-cover"></div>
-            <div class="flex flex-1 flex-col p-5">
-                {$etiquetaClasse}
-                <h4 class="text-lg font-bold text-marca-primaria">{$nome}</h4>
-                <p class="mt-2 flex-1 text-sm leading-6 text-gray-600">{$descricao}</p>
+    $conteudoCard = <<<HTML
                 <div class="mt-5 border-t border-gray-100 pt-4">
                     <span class="text-xs text-gray-500">{$rotuloPreco}</span>
                     <p class="mt-1 font-serif text-2xl font-semibold text-marca-primaria">{$preco}<span class="font-sans text-xs font-normal text-gray-500">{$periodo}</span></p>
                 </div>
-                <button type="button" data-comprar-produto="{$id}" aria-label="{$acao}: {$nome}" class="mt-5 w-full rounded-xl bg-marca-primaria px-4 py-3 text-sm font-bold text-white transition hover:bg-marca-secundaria">
-                    {$acao} <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i>
-                </button>
-            </div>
-        </article>
+                {$botaoCompra}
 HTML;
+    $gruposCatalogo[$secao][$idSubcategoria]['cards'] .= cardImagem(
+        $imagem, 'Ilustração de ' . $produto['nome_produto'], $conteudoCard, ['data-item-filtro' => $idClasse],
+        titulo: $produto['nome_produto'], descricao: $produto['descricao'] ?? '', etiqueta: $nomeClasse
+    );
 }
 
 $iconesSubcategorias = [
@@ -151,70 +146,138 @@ foreach ($gruposCatalogo as $secao => $grupos) {
         continue;
     }
 
-    $botoes = '';
+    $opcoesCategorias = [];
     $paineis = '';
     $primeiro = true;
     foreach ($grupos as $idSubcategoria => $grupo) {
         $nome = escapar($grupo['nome']);
         $icone = $iconesSubcategorias[$grupo['codigo']] ?? 'fa-box';
         $painelId = 'catalogo-' . $secao . '-' . $idSubcategoria;
-        $ativo = $primeiro ? 'true' : 'false';
         $oculto = $primeiro ? '' : 'hidden';
-        $estilo = $primeiro
-            ? 'border-marca-primaria bg-marca-primaria text-white'
-            : 'border-transparent bg-white text-marca-primaria hover:border-marca-primaria/30';
-        $colunas = match ($grupo['colunas']) {
-            2 => 'sm:grid-cols-2',
-            3 => 'sm:grid-cols-2 lg:grid-cols-3',
-            4 => 'sm:grid-cols-2 lg:grid-cols-4',
-            default => throw new UnexpectedValueException('Quantidade de colunas inválida para a subcategoria ' . $idSubcategoria),
-        };
+        $gradeId = $painelId . '-grade';
+        $grade = gradeResponsiva($grupo['cards'], $grupo['colunas'], 'mt-4', ['id' => $gradeId]);
         $imagemCategoria = $imagensSubcategorias[$grupo['codigo']] ?? null;
-        $conteudoBotao = $imagemCategoria !== null
-            ? '<span class="flex items-center justify-between"><span class="px-5 font-bold">' . $nome . '</span><img src="' . escapar(APP_URL_BASE . '/assets/img/loja/' . $imagemCategoria) . '" alt="" class="h-24 w-36 object-cover"></span>'
-            : '<span class="flex items-center gap-3 p-5"><i class="fa-solid ' . $icone . ' text-2xl" aria-hidden="true"></i><span class="font-bold">' . $nome . '</span></span>';
+        $opcoesCategorias[] = [
+            'nome' => $grupo['nome'], 'painel' => $painelId, 'ativo' => $primeiro,
+            'imagem' => $imagemCategoria !== null ? APP_URL_BASE . '/assets/img/loja/' . $imagemCategoria : '',
+            'icone' => 'fa-solid ' . $icone,
+        ];
         $filtros = '';
         if ($grupo['classes'] !== []) {
-            $botoesClasse = '<button type="button" data-filtro-classe="0" aria-pressed="true" class="rounded-full border border-marca-primaria bg-marca-primaria px-4 py-2 text-sm font-semibold text-white">Todas</button>';
-            foreach ($grupo['classes'] as $classeId => $classeNome) {
-                $botoesClasse .= '<button type="button" data-filtro-classe="' . $classeId . '" aria-pressed="false" class="rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-marca-primaria">' . $classeNome . '</button>';
-            }
-            $filtros = '<div class="mt-5 flex flex-wrap gap-2" role="group" aria-label="Filtrar por classe">' . $botoesClasse . '</div>';
+            $filtros = grupoFiltros('Filtrar por classe', $gradeId, ['0' => 'Todas'] + $grupo['classes'], '0', 'mt-5');
         }
-        $botoes .= <<<HTML
-            <button type="button" data-secao-catalogo="{$secao}" data-painel-catalogo="{$painelId}" aria-pressed="{$ativo}" aria-controls="{$painelId}" class="overflow-hidden rounded-2xl border-2 text-left transition {$estilo}">
-                {$conteudoBotao}
-            </button>
-HTML;
         $paineis .= <<<HTML
             <section id="{$painelId}" data-grupo-catalogo="{$secao}" {$oculto}>
                 <h3 class="mt-8 text-xl font-bold text-marca-primaria">{$nome}</h3>
                 {$filtros}
-                <div class="mt-4 grid gap-5 {$colunas}">{$grupo['cards']}</div>
+                {$grade}
             </section>
 HTML;
         $primeiro = false;
     }
     $colunasBotoes = $secao === 'planos' ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3';
     $rotulo = $secao === 'planos' ? 'Tipos de planos' : 'Tipos de produtos';
+    $seletor = seletorCategorias($rotulo, $opcoesCategorias, 'mt-6 ' . $colunasBotoes);
     $secoesCatalogo[$secao] = <<<HTML
-        <div class="mt-6 grid gap-3 {$colunasBotoes}" role="group" aria-label="{$rotulo}">{$botoes}</div>
+        {$seletor}
         <div aria-live="polite">{$paineis}</div>
 HTML;
 }
 
-$nomeUsuario = escapar((string) ($usuario['nome_completo'] ?? ''));
-$cpfUsuario = escapar((string) ($usuario['cpf'] ?? ''));
-$emailUsuario = escapar((string) ($usuario['email'] ?? ''));
-$telefoneUsuario = escapar((string) ($usuario['telefone'] ?? ''));
-$nascimentoUsuario = escapar((string) ($usuario['data_nascimento'] ?? ''));
-$nascimentoSomenteLeitura = $nascimentoUsuario !== '' ? 'readonly' : '';
-$camposSomenteLeitura = $usuario !== null ? 'readonly' : '';
-$camposObrigatorios = $usuario === null ? 'required' : '';
-$preferenciaContatoMarcada = $usuario !== null && (int) ($usuario['aceita_contato_comercial'] ?? 0) === 1 ? 'checked' : '';
+$classeCampoLoja = 'w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm';
+$camposSomenteLeitura = $usuario !== null;
+$camposObrigatorios = $usuario === null;
+$campoNome = campo('nome', 'Nome completo', autocomplete: 'name', obrigatorio: $camposObrigatorios, id: 'nome-comprador',
+    atributos: ['maxlength' => 255, 'value' => (string) ($usuario['nome_completo'] ?? ''), 'readonly' => $camposSomenteLeitura],
+    classeInput: $classeCampoLoja, envolverInput: false);
+$campoCpf = campo('cpf', 'CPF', autocomplete: 'off', id: 'cpf-comprador', modoEntrada: 'numeric',
+    atributos: ['maxlength' => 14, 'value' => (string) ($usuario['cpf'] ?? ''), 'readonly' => $camposSomenteLeitura],
+    classeInput: $classeCampoLoja, envolverInput: false);
+$campoTelefone = campo('telefone', 'Telefone', tipo: 'tel', autocomplete: 'tel', obrigatorio: $camposObrigatorios, id: 'telefone-comprador',
+    atributos: ['maxlength' => 25, 'value' => (string) ($usuario['telefone'] ?? ''), 'readonly' => $camposSomenteLeitura],
+    classeInput: $classeCampoLoja, envolverInput: false);
+$campoEmail = campo('email', 'E-mail', tipo: 'email', autocomplete: 'email', obrigatorio: $camposObrigatorios, id: 'email-comprador',
+    atributos: ['maxlength' => 120, 'value' => (string) ($usuario['email'] ?? ''), 'readonly' => $camposSomenteLeitura],
+    classeInput: $classeCampoLoja, envolverInput: false);
+$nascimentoUsuario = (string) ($usuario['data_nascimento'] ?? '');
+$campoNascimento = campo('nascimento_titular', 'Data de nascimento do titular', tipo: 'date', id: 'nascimento-titular',
+    atributos: ['value' => $nascimentoUsuario, 'readonly' => $nascimentoUsuario !== ''],
+    classeInput: $classeCampoLoja, envolverInput: false);
+$campoEndereco = areaTexto('endereco_entrega', 'Endereço de entrega', 'endereco-entrega', [
+    'required' => true, 'maxlength' => 250, 'rows' => 2,
+    'placeholder' => 'Rua, número, complemento, bairro e cidade', 'class' => $classeCampoLoja,
+]);
+$campoDataVelorio = campo('data_velorio', 'Data do velório', tipo: 'date', id: 'data-velorio', classeInput: $classeCampoLoja, envolverInput: false);
+$campoHoraVelorio = campo('hora_velorio', 'Horário do velório', tipo: 'time', id: 'hora-velorio', classeInput: $classeCampoLoja, envolverInput: false);
+$preferenciaContatoMarcada = $usuario !== null && (int) ($usuario['aceita_contato_comercial'] ?? 0) === 1;
+$preferenciaContato = opcao(
+    'aceita_contato_comercial',
+    'Autorizo o recebimento de novidades e informações comerciais do Campo Santo Familiar. Posso alterar essa preferência em compras futuras.',
+    '1', marcado: $preferenciaContatoMarcada,
+    atributos: ['class' => 'mt-1 h-4 w-4 accent-marca-primaria'],
+    classe: 'flex items-start gap-3 text-sm text-gray-600'
+);
+$prefixoDependente = 'dependentes[__INDICE__]';
+$classeCampoDependente = 'mt-2 w-full rounded-xl border border-gray-200 p-3';
+$campoNomeDependente = campo($prefixoDependente . '[nome]', 'Nome completo', atributos: ['maxlength' => 255], classeInput: $classeCampoDependente, envolverInput: false);
+$campoCpfDependente = campo($prefixoDependente . '[cpf]', 'CPF', modoEntrada: 'numeric', atributos: ['maxlength' => 14], classeInput: $classeCampoDependente, envolverInput: false);
+$campoNascimentoDependente = campo($prefixoDependente . '[data_nascimento]', 'Data de nascimento', tipo: 'date', classeInput: $classeCampoDependente, envolverInput: false);
+$campoParentesco = selecao($prefixoDependente . '[parentesco]', 'Parentesco', [
+    '' => 'Selecione', 'pai' => 'Pai', 'mae' => 'Mãe', 'conjuge' => 'Cônjuge', 'filho' => 'Filho',
+    'filha' => 'Filha', 'sogro' => 'Sogro', 'sogra' => 'Sogra', 'neto' => 'Neto', 'neta' => 'Neta',
+    'bisneto' => 'Bisneto', 'bisneta' => 'Bisneta', 'irmao' => 'Irmão', 'irma' => 'Irmã',
+    'sobrinho' => 'Sobrinho', 'sobrinha' => 'Sobrinha',
+], obrigatorio: true, atributos: ['class' => $classeCampoDependente]);
+$opcaoResponsavel = opcao('responsavel_financeiro', 'Responsável financeiro', '__INDICE__', tipo: 'radio', obrigatorio: true);
+$botaoRemover = botao('Remover dependente', 'link-perigo', classe: 'text-sm', atributos: ['data-remover' => true]);
+$modeloDependente = <<<HTML
+    <legend class="px-1 font-bold text-marca-primaria"></legend>
+    {$campoNomeDependente}
+    <div class="grid gap-4 sm:grid-cols-2">{$campoCpfDependente}{$campoNascimentoDependente}{$campoParentesco}</div>
+    {$opcaoResponsavel}
+    {$botaoRemover}
+HTML;
+$botaoAdicionar = botao('Adicionar dependente', 'contorno', id: 'adicionar-dependente', tamanho: 'medio');
+$botaoConfirmar = botao('Confirmar simulação', id: 'confirmar-compra', tipo: 'submit', tamanho: 'checkout', largo: true);
+$botaoEntrar = botao('Entrar e continuar', 'contorno', id: 'entrar-continuar', tamanho: 'medio', largo: true);
+$botaoVoltar = botao('Voltar aos produtos', 'link', id: 'voltar-catalogo', icone: 'fa-solid fa-arrow-left', classe: 'mb-6 text-sm');
+$erroCheckout = alerta('erro-checkout', ocultoPorAtributo: true, classe: 'px-4 py-3 text-sm');
+$erroLogin = alerta('erro-login', ocultoPorAtributo: true, classe: 'px-4 py-3 text-sm');
+$csrfEscapado = escapar($csrf);
+$conteudoFormulario = <<<HTML
+    <input type="hidden" name="csrf" value="{$csrfEscapado}">
+    <input type="hidden" name="id_produto" id="id-produto-selecionado" value="">
+    {$campoNome}
+    <div class="grid gap-5 sm:grid-cols-2">{$campoCpf}{$campoTelefone}</div>
+    {$campoEmail}
+    <fieldset id="dados-plano" hidden disabled class="space-y-5 border-t border-gray-100 pt-5">
+        <legend class="sr-only">Dados do plano e dependentes</legend>
+        {$campoNascimento}
+        <div><h2 class="text-lg font-bold text-marca-primaria">Dependentes</h2><p id="ajuda-dependentes" class="mt-1 text-sm text-gray-600"></p></div>
+        <div id="lista-dependentes" class="space-y-4"></div>
+        {$botaoAdicionar}
+    </fieldset>
+    <fieldset id="dados-entrega" hidden disabled class="space-y-5 border-t border-gray-100 pt-5">
+        <legend class="sr-only">Dados de entrega</legend>
+        <h2 class="text-lg font-bold text-marca-primaria">Dados de entrega</h2>
+        {$campoEndereco}
+        <div class="grid gap-5 sm:grid-cols-2">{$campoDataVelorio}{$campoHoraVelorio}</div>
+        <p id="ajuda-entrega" class="text-sm text-gray-600"></p>
+    </fieldset>
+    <input type="hidden" name="aceita_contato_comercial" value="0">
+    {$preferenciaContato}
+    {$erroCheckout}
+    {$botaoConfirmar}
+    <p class="text-center text-xs leading-5 text-gray-500">Nenhuma cobrança, contrato ou pedido real será criado. O registro serve apenas para testar o fluxo do portal.</p>
+HTML;
 $avisoSessao = $usuario !== null
     ? '<p class="rounded-xl bg-marca-clara p-4 text-sm text-marca-primaria">Compra vinculada à sua conta. Confira os dados cadastrados no portal.</p>'
     : '';
+$formularioCheckout = formulario(
+    'formulario-checkout', $avisoSessao . $conteudoFormulario,
+    'space-y-5 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8 lg:col-span-2',
+    validacaoNativa: true
+);
 $conteudoCatalogo = isset($erroCatalogo)
     ? '<div role="alert" class="mt-10 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">' . escapar($erroCatalogo) . '</div>'
     : <<<HTML
@@ -238,9 +301,8 @@ $urlInicio = escapar(APP_URL_BASE . '/');
 $urlLoginPortal = escapar(APP_URL_BASE . '/login/');
 $urlPortal = escapar(APP_URL_BASE . ($usuario !== null ? '/dashboard/' : '/login/'));
 $urlLogo = escapar(APP_URL_BASE . '/assets/img/logo_verde.png');
-$urlEcommerce = escapar(APP_URL_BASE . '/ecommerce/');
+$urlEcommerce = escapar(APP_URL_BASE . '/loja/');
 $textoPortal = $usuario !== null ? 'Meu portal' : 'Acessar portal';
-$csrfEscapado = escapar($csrf);
 
 $pagina->html(<<<HTML
 <header class="border-b border-marca-primaria/10 bg-white">
@@ -270,70 +332,15 @@ $pagina->html(<<<HTML
     </section>
 
     <section id="tela-checkout" hidden class="mx-auto max-w-4xl">
-        <button type="button" id="voltar-catalogo" class="mb-6 text-sm font-semibold text-marca-primaria hover:underline"><i class="fa-solid fa-arrow-left mr-2" aria-hidden="true"></i>Voltar aos produtos</button>
+        {$botaoVoltar}
         <div class="mb-8">
             <p class="text-xs font-bold uppercase tracking-widest text-marca-destaque">Checkout demonstrativo</p>
             <h1 class="mt-2 text-3xl font-bold text-marca-primaria">Revise sua compra</h1>
             <p class="mt-2 text-sm text-gray-600">Informe os dados do comprador para registrar a simulação.</p>
         </div>
         <div class="grid items-start gap-6 lg:grid-cols-3">
-            <form id="formulario-checkout" class="space-y-5 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8 lg:col-span-2">
-                {$avisoSessao}
-                <input type="hidden" name="csrf" value="{$csrfEscapado}">
-                <input type="hidden" name="id_produto" id="id-produto-selecionado" value="">
-                <div>
-                    <label for="nome-comprador" class="mb-2 block text-sm font-medium text-gray-700">Nome completo</label>
-                    <input id="nome-comprador" name="nome" {$camposObrigatorios} maxlength="255" autocomplete="name" value="{$nomeUsuario}" {$camposSomenteLeitura} class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm">
-                </div>
-                <div class="grid gap-5 sm:grid-cols-2">
-                    <div>
-                        <label for="cpf-comprador" class="mb-2 block text-sm font-medium text-gray-700">CPF</label>
-                        <input id="cpf-comprador" name="cpf" required inputmode="numeric" autocomplete="off" maxlength="14" value="{$cpfUsuario}" {$camposSomenteLeitura} class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm">
-                    </div>
-                    <div>
-                        <label for="telefone-comprador" class="mb-2 block text-sm font-medium text-gray-700">Telefone</label>
-                        <input id="telefone-comprador" name="telefone" {$camposObrigatorios} type="tel" maxlength="25" autocomplete="tel" value="{$telefoneUsuario}" {$camposSomenteLeitura} class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm">
-                    </div>
-                </div>
-                <div>
-                    <label for="email-comprador" class="mb-2 block text-sm font-medium text-gray-700">E-mail</label>
-                    <input id="email-comprador" name="email" {$camposObrigatorios} type="email" maxlength="120" autocomplete="email" value="{$emailUsuario}" {$camposSomenteLeitura} class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm">
-                </div>
-                <fieldset id="dados-plano" hidden disabled class="space-y-5 border-t border-gray-100 pt-5">
-                    <legend class="sr-only">Dados do plano e dependentes</legend>
-                    <div>
-                        <label for="nascimento-titular" class="mb-2 block text-sm font-medium text-gray-700">Data de nascimento do titular</label>
-                        <input id="nascimento-titular" name="nascimento_titular" type="date" required value="{$nascimentoUsuario}" {$nascimentoSomenteLeitura} class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm">
-                    </div>
-                    <div>
-                        <h2 class="text-lg font-bold text-marca-primaria">Dependentes</h2>
-                        <p id="ajuda-dependentes" class="mt-1 text-sm text-gray-600"></p>
-                    </div>
-                    <div id="lista-dependentes" class="space-y-4"></div>
-                    <button id="adicionar-dependente" type="button" class="rounded-xl border border-marca-primaria px-4 py-3 text-sm font-bold text-marca-primaria disabled:opacity-50">Adicionar dependente</button>
-                </fieldset>
-                <fieldset id="dados-entrega" hidden disabled class="space-y-5 border-t border-gray-100 pt-5">
-                    <legend class="sr-only">Dados de entrega</legend>
-                    <h2 class="text-lg font-bold text-marca-primaria">Dados de entrega</h2>
-                    <div>
-                        <label for="endereco-entrega" class="mb-2 block text-sm font-medium text-gray-700">Endereço de entrega</label>
-                        <textarea id="endereco-entrega" name="endereco_entrega" required maxlength="250" rows="2" placeholder="Rua, número, complemento, bairro e cidade" class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm"></textarea>
-                    </div>
-                    <div class="grid gap-5 sm:grid-cols-2">
-                        <div><label for="data-velorio" class="mb-2 block text-sm font-medium text-gray-700">Data do velório</label><input id="data-velorio" name="data_velorio" type="date" required class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm"></div>
-                        <div><label for="hora-velorio" class="mb-2 block text-sm font-medium text-gray-700">Horário do velório</label><input id="hora-velorio" name="hora_velorio" type="time" required class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm"></div>
-                    </div>
-                    <p id="ajuda-entrega" class="text-sm text-gray-600"></p>
-                </fieldset>
-                <label class="flex items-start gap-3 text-sm text-gray-600">
-                    <input type="hidden" name="aceita_contato_comercial" value="0">
-                    <input type="checkbox" name="aceita_contato_comercial" value="1" {$preferenciaContatoMarcada} class="mt-1 h-4 w-4 accent-marca-primaria">
-                    <span>Autorizo o recebimento de novidades e informações comerciais do Campo Santo Familiar. Posso alterar essa preferência em compras futuras.</span>
-                </label>
-                <div id="erro-checkout" role="alert" hidden class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
-                <button id="confirmar-compra" type="submit" class="w-full rounded-xl bg-marca-primaria px-5 py-4 text-sm font-bold text-white transition hover:bg-marca-secundaria">Confirmar simulação</button>
-                <p class="text-center text-xs leading-5 text-gray-500">Nenhuma cobrança, contrato ou pedido real será criado. O registro serve apenas para testar o fluxo do portal.</p>
-            </form>
+            {$formularioCheckout}
+            <template id="modelo-dependente">{$modeloDependente}</template>
 
             <aside class="space-y-4 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
                 <h2 class="font-bold text-gray-800">Resumo</h2>
@@ -344,8 +351,8 @@ $pagina->html(<<<HTML
                         <label for="senha-portal" class="mb-2 block text-sm font-medium text-gray-700">Senha do portal</label>
                         <input id="senha-portal" type="password" autocomplete="current-password" class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm">
                     </div>
-                    <div id="erro-login" role="alert" hidden class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
-                    <button id="entrar-continuar" type="button" class="w-full rounded-xl border border-marca-primaria px-4 py-3 text-sm font-bold text-marca-primaria hover:bg-marca-clara">Entrar e continuar</button>
+                    {$erroLogin}
+                    {$botaoEntrar}
                     <a href="{$urlLoginPortal}" class="block text-center text-xs text-gray-500 hover:underline">Problemas para acessar? Vá para o login do portal.</a>
                 </div>
             </aside>
@@ -452,7 +459,7 @@ function selecionarProduto(id) {
         '<p class="mt-3 font-serif text-2xl font-semibold text-marca-primaria">' + formatarPreco(produtoSelecionado.preco) +
         (recorrente ? '<span class="font-sans text-xs font-normal text-gray-500"> / mês</span>' : '') + '</p>' +
         '<p class="mt-2 text-xs leading-5 text-gray-500">Esta compra é uma simulação. Não haverá cobrança.</p>';
-    document.getElementById('erro-checkout').hidden = true;
+    ocultarAlerta('#erro-checkout');
     document.getElementById('login-necessario').hidden = true;
     document.getElementById('senha-portal').value = '';
     mostrarTelaLoja('checkout');
@@ -475,15 +482,7 @@ function adicionarDependente(dados, indiceSalvo) {
     const prefixo = 'dependentes[' + indice + ']';
     const item = document.createElement('fieldset');
     item.className = 'space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-4';
-    item.innerHTML = '<legend class="px-1 font-bold text-marca-primaria"></legend>' +
-        '<label class="block text-sm">Nome completo<input name="' + prefixo + '[nome]" required maxlength="255" class="mt-2 w-full rounded-xl border border-gray-200 p-3"></label>' +
-        '<div class="grid gap-4 sm:grid-cols-2">' +
-        '<label class="block text-sm">CPF<input name="' + prefixo + '[cpf]" required maxlength="14" inputmode="numeric" class="mt-2 w-full rounded-xl border border-gray-200 p-3"></label>' +
-        '<label class="block text-sm">Data de nascimento<input name="' + prefixo + '[data_nascimento]" required type="date" class="mt-2 w-full rounded-xl border border-gray-200 p-3"></label>' +
-        '<label class="block text-sm">Parentesco<select name="' + prefixo + '[parentesco]" required class="mt-2 w-full rounded-xl border border-gray-200 p-3">' +
-        '<option value="">Selecione</option><option value="pai">Pai</option><option value="mae">Mãe</option><option value="conjuge">Cônjuge</option><option value="filho">Filho</option><option value="filha">Filha</option><option value="sogro">Sogro</option><option value="sogra">Sogra</option><option value="neto">Neto</option><option value="neta">Neta</option><option value="bisneto">Bisneto</option><option value="bisneta">Bisneta</option><option value="irmao">Irmão</option><option value="irma">Irmã</option><option value="sobrinho">Sobrinho</option><option value="sobrinha">Sobrinha</option></select></label></div>' +
-        '<label class="flex items-center gap-2 text-sm"><input type="radio" name="responsavel_financeiro" value="' + indice + '" required> Responsável financeiro</label>' +
-        '<button type="button" data-remover class="text-sm font-semibold text-red-700 disabled:opacity-50">Remover dependente</button>';
+    item.innerHTML = document.getElementById('modelo-dependente').innerHTML.replaceAll('__INDICE__', String(indice));
     item.querySelector('[data-remover]').addEventListener('click', () => { item.remove(); atualizarDependentes(); });
     if (dados) {
         ['nome', 'cpf', 'parentesco', 'data_nascimento'].forEach(campo => {
@@ -496,49 +495,8 @@ function adicionarDependente(dados, indiceSalvo) {
 
 document.getElementById('adicionar-dependente').addEventListener('click', () => adicionarDependente());
 
-function mostrarErro(seletor, mensagem) {
-    const elemento = document.querySelector(seletor);
-    elemento.textContent = mensagem;
-    elemento.hidden = false;
-}
-
 document.querySelectorAll('[data-comprar-produto]').forEach(botao => {
     botao.addEventListener('click', () => selecionarProduto(botao.dataset.comprarProduto));
-});
-
-document.querySelectorAll('[data-secao-catalogo]').forEach(botao => {
-    botao.addEventListener('click', () => {
-        const secao = botao.dataset.secaoCatalogo;
-        document.querySelectorAll('[data-secao-catalogo="' + secao + '"]').forEach(opcao => {
-            const ativa = opcao === botao;
-            opcao.setAttribute('aria-pressed', String(ativa));
-            opcao.className = 'overflow-hidden rounded-2xl border-2 text-left transition ' + (ativa
-                ? 'border-marca-primaria bg-marca-primaria text-white'
-                : 'border-transparent bg-white text-marca-primaria hover:border-marca-primaria/30');
-        });
-        document.querySelectorAll('[data-grupo-catalogo="' + secao + '"]').forEach(painel => {
-            painel.hidden = painel.id !== botao.dataset.painelCatalogo;
-        });
-    });
-});
-
-document.querySelectorAll('[data-filtro-classe]').forEach(botao => {
-    botao.addEventListener('click', () => {
-        const painel = botao.closest('[data-grupo-catalogo]');
-        painel.querySelectorAll('[data-filtro-classe]').forEach(opcao => {
-            const ativa = opcao === botao;
-            opcao.setAttribute('aria-pressed', String(ativa));
-            opcao.className = 'rounded-full border px-4 py-2 text-sm font-semibold ' + (ativa
-                ? 'border-marca-primaria bg-marca-primaria text-white'
-                : 'border-gray-200 bg-white text-marca-primaria');
-        });
-        painel.querySelectorAll('[data-classe-produto]').forEach(card => {
-            const visivel = botao.dataset.filtroClasse === '0' || card.dataset.classeProduto === botao.dataset.filtroClasse;
-            card.hidden = !visivel;
-            card.classList.toggle('flex', visivel);
-            card.classList.toggle('hidden', !visivel);
-        });
-    });
 });
 
 document.getElementById('voltar-catalogo').addEventListener('click', () => mostrarTelaLoja('catalogo'));
@@ -550,10 +508,10 @@ document.getElementById('formulario-checkout').addEventListener('submit', evento
     const dados = new FormData(formulario);
     botao.disabled = true;
     botao.textContent = 'Registrando simulação...';
-    document.getElementById('erro-checkout').hidden = true;
+    ocultarAlerta('#erro-checkout');
 
     $.ajax({
-        url: URL_BASE + '/ecommerce/finalizar.php',
+        url: URL_BASE + '/loja/finalizar.php',
         method: 'POST',
         data: dados,
         processData: false,
@@ -568,7 +526,7 @@ document.getElementById('formulario-checkout').addEventListener('submit', evento
             document.getElementById('senha-portal').focus();
             return;
         }
-        mostrarErro('#erro-checkout', retorno.mensagem || 'Não foi possível registrar a simulação. Tente novamente.');
+        mostrarAlerta('#erro-checkout', retorno.mensagem || 'Não foi possível registrar a simulação. Tente novamente.');
     }).always(() => {
         botao.disabled = false;
         botao.textContent = 'Confirmar simulação';
@@ -577,12 +535,11 @@ document.getElementById('formulario-checkout').addEventListener('submit', evento
 
 document.getElementById('entrar-continuar').addEventListener('click', () => {
     const botao = document.getElementById('entrar-continuar');
-    const erro = document.getElementById('erro-login');
     const cpf = document.getElementById('cpf-comprador').value;
     const senha = document.getElementById('senha-portal').value;
-    erro.hidden = true;
+    ocultarAlerta('#erro-login');
     if (!senha) {
-        mostrarErro('#erro-login', 'Informe sua senha do portal.');
+        mostrarAlerta('#erro-login', 'Informe sua senha do portal.');
         return;
     }
 
@@ -598,7 +555,7 @@ document.getElementById('entrar-continuar').addEventListener('click', () => {
         window.location.href = retorno.redirecionar;
     }).fail(xhr => {
         const retorno = xhr.responseJSON || {};
-        mostrarErro('#erro-login', retorno.mensagem || 'Não foi possível validar o acesso.');
+        mostrarAlerta('#erro-login', retorno.mensagem || 'Não foi possível validar o acesso.');
     }).always(() => {
         botao.disabled = false;
         botao.textContent = 'Entrar e continuar';

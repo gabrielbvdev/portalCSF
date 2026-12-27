@@ -33,6 +33,8 @@ nome_da_pagina/
 
 Cada página vive na sua pasta, com `index.php`, para a URL ficar sem `.php`. Arquivos auxiliares usados só por aquela página ficam na mesma pasta. Subpáginas são pastas dentro da pasta da página.
 
+A loja usa `/loja/` e seu checkout usa `/loja/finalizar.php`.
+
 ## 3. Esqueleto mínimo de uma página
 
 ```php
@@ -97,8 +99,8 @@ botao(string $texto, string $variante = 'primario', string $id = '', string $tip
 
 | Parâmetro | Detalhe |
 |---|---|
-| `variante` | Estilo/cor: `primario`, `secundario`, `pilula`, `link`, `claro` (translúcido, para fundos escuros) |
-| `tamanho` | `pequeno` (padrão), `medio`, `grande`. Não afeta a variante `link` |
+| `variante` | Estilo/cor: `primario`, `secundario`, `pilula`, `link`, `claro`, `contorno` ou `link-perigo` |
+| `tamanho` | `pequeno` (padrão), `medio`, `grande`, `checkout`. Não afeta as variantes de link |
 | `largo` | `true` ocupa a linha toda; combina com qualquer variante |
 | `tipo` | `button` ou `submit` |
 | `href` | Se informado, gera `<a>` em vez de `<button>` |
@@ -138,33 +140,105 @@ botaoMedio('Plantão 24h', 'fa-solid fa-phone-volume', 'vermelho', href: 'tel:08
 ```php
 campo(string $nome, string $rotulo, string $tipo = 'text', string $icone = '', string $placeholder = '',
       string $autocomplete = '', bool $obrigatorio = true, string $id = '',
-      bool $alternarSenha = false, ?int $minimo = null, string $modoEntrada = ''): string
+      bool $alternarSenha = false, ?int $minimo = null, string $modoEntrada = '',
+      array $atributos = [], string $classeInput = '', bool $envolverInput = true): string
 ```
 
 - `id` vazio usa o próprio `nome`.
 - `alternarSenha: true` adiciona o olhinho de mostrar/ocultar senha (use com `tipo: 'password'`).
 - `minimo` vira `minlength`.
+- `atributos` acrescenta atributos como `maxlength`, `value` e `readonly`.
+  `classeInput` substitui a classe padrão; `envolverInput: false` remove o
+  contêiner relativo e deve ser usado apenas sem ícone ou alternância de senha.
 
 ```php
 campo(nome: 'cpf', rotulo: 'CPF', icone: 'fa-solid fa-id-card', placeholder: 'Digite seu CPF');
 campo(nome: 'senha', rotulo: 'Senha', tipo: 'password', icone: 'fa-solid fa-lock', alternarSenha: true);
 ```
 
+### `areaTexto()`
+
+```php
+areaTexto(string $nome, string $rotulo, string $id = '', array $atributos = []): string
+```
+
+Gera um `textarea` com rótulo. Passe classes e atributos como `required`,
+`rows` e `maxlength` em `$atributos`.
+
+### `selecao()` e `opcao()`
+
+```php
+selecao(string $nome, string $rotulo, array $opcoes, string $selecionado = '',
+        string $id = '', bool $obrigatorio = false, array $atributos = []): string
+opcao(string $nome, string $rotulo, string $valor, string $tipo = 'checkbox',
+      bool $marcado = false, bool $obrigatorio = false, array $atributos = [],
+      string $classe = 'flex items-center gap-2 text-sm'): string
+```
+
+Em `selecao()`, `$opcoes` associa cada valor ao texto exibido. Em `opcao()`,
+`$tipo` aceita `checkbox` ou `radio`. Rótulos, valores e atributos são escapados.
+Para enviar `0` quando um checkbox não estiver marcado, acrescente um campo
+oculto com o mesmo nome antes do checkbox, se esse for o contrato do formulário.
+
+```php
+selecao('parentesco', 'Parentesco', ['' => 'Selecione', 'filho' => 'Filho'], obrigatorio: true);
+opcao('responsavel', 'Responsável financeiro', '1', tipo: 'radio', obrigatorio: true);
+```
+
+### `cardImagem()` e `gradeResponsiva()`
+
+```php
+cardImagem(string $imagem, string $alt, string $conteudo, array $atributos = [],
+           string $titulo = '', string $descricao = '', string $etiqueta = ''): string
+gradeResponsiva(string $conteudo, int $colunas, string $classe = '', array $atributos = []): string
+```
+
+O card escapa a URL, o texto alternativo, título, descrição, etiqueta e atributos,
+mas recebe `$conteudo` como HTML pronto. A grade aceita 2, 3 ou 4 colunas em telas grandes, duas em
+telas médias e uma no celular. Valores inválidos lançam exceção.
+
+### `grupoFiltros()` e `seletorCategorias()`
+
+```php
+grupoFiltros(string $rotulo, string $alvo, array $opcoes, string $selecionado,
+             string $classe = '', string $valorTodos = '0'): string
+seletorCategorias(string $rotulo, array $opcoes, string $classe = ''): string
+```
+
+`grupoFiltros()` recebe o ID do contêiner dos itens. Cada item precisa do
+atributo `data-item-filtro` com seu valor; o valor `$valorTodos` mostra todos.
+Os botões mantêm `aria-pressed` e os itens ocultos usam `hidden` e a classe
+`hidden`. O valor selecionado deve existir nas opções e é aplicado ao carregar
+a página. Os filtros são independentes por grupo.
+
+`seletorCategorias()` recebe opções com `nome`, `painel` (ID existente),
+`ativo` (bool), `imagem` (URL ou string vazia) e `icone` (classes Font Awesome
+para opções sem imagem). Cada botão controla seu painel por `aria-controls`;
+exatamente uma opção deve estar ativa. Somente um painel do grupo fica visível
+ao selecionar uma opção. A página deve
+renderizar inicialmente visível somente o painel marcado como ativo.
+Ambos registram o JavaScript uma única vez na `Pagina` atual; crie a página
+antes de chamar os componentes.
+
 ### `formulario()`
 
 ```php
-formulario(string $id, string $conteudo, string $classe = ''): string
+formulario(string $id, string $conteudo, string $classe = '', bool $validacaoNativa = false): string
 ```
 
-Gera `<form method="post" novalidate>`. O envio normalmente é interceptado via JS (AJAX), então não há `action`.
+Gera `<form method="post" novalidate>` por padrão. Use `validacaoNativa: true`
+para respeitar `required`, tipos e demais validações do navegador. O envio
+normalmente é interceptado via JS (AJAX), então não há `action`.
 
 ### `alerta()`
 
 ```php
-alerta(string $id, string $tipo = 'erro'): string   // tipo: 'erro' | 'sucesso'
+alerta(string $id, string $tipo = 'erro', bool $ocultoPorAtributo = false, string $classe = ''): string
 ```
 
 Nasce **escondido**. Controle pelo JS: `mostrarAlerta('#id', 'texto')` e `ocultarAlerta('#id')`.
+`ocultoPorAtributo: true` usa inicialmente o atributo `hidden`; `$classe`
+substitui o espaçamento e tamanho padrão sem alterar as cores do tipo.
 
 ### `modal()`
 

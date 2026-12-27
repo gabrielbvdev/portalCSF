@@ -1,7 +1,7 @@
 <?php
 
 // Caixa de mensagem escondida. Use mostrarAlerta('#id', 'texto') e ocultarAlerta('#id') no JS.
-function alerta(string $id, string $tipo = 'erro'): string
+function alerta(string $id, string $tipo = 'erro', bool $ocultoPorAtributo = false, string $classe = ''): string
 {
     $tipos = [
         'erro' => 'border-red-200 bg-red-50 text-red-700',
@@ -11,13 +11,50 @@ function alerta(string $id, string $tipo = 'erro'): string
     return '<div' . montarAtributos([
         'id' => $id,
         'role' => 'alert',
-        'class' => 'hidden rounded-xl border px-3 py-2 text-sm ' . ($tipos[$tipo] ?? $tipos['erro']),
+        'hidden' => $ocultoPorAtributo,
+        'class' => trim(($ocultoPorAtributo ? '' : 'hidden ') . 'rounded-xl border '
+            . ($classe !== '' ? $classe : 'px-3 py-2 text-sm') . ' ' . ($tipos[$tipo] ?? $tipos['erro'])),
     ]) . '></div>';
 }
 
-function formulario(string $id, string $conteudo, string $classe = ''): string
+function formulario(string $id, string $conteudo, string $classe = '', bool $validacaoNativa = false): string
 {
-    return '<form' . montarAtributos(['id' => $id, 'method' => 'post', 'novalidate' => true, 'class' => $classe ?: null]) . '>' . $conteudo . '</form>';
+    return '<form' . montarAtributos(['id' => $id, 'method' => 'post', 'novalidate' => !$validacaoNativa, 'class' => $classe ?: null]) . '>' . $conteudo . '</form>';
+}
+
+function cardImagem(
+    string $imagem,
+    string $alt,
+    string $conteudo,
+    array $atributos = [],
+    string $titulo = '',
+    string $descricao = '',
+    string $etiqueta = ''
+): string
+{
+    $cabecalho = $etiqueta !== '' ? '<span class="self-start rounded-full bg-marca-clara px-3 py-1 text-xs font-semibold text-marca-primaria">' . escapar($etiqueta) . '</span>' : '';
+    $cabecalho .= $titulo !== '' ? '<h4 class="text-lg font-bold text-marca-primaria">' . escapar($titulo) . '</h4>' : '';
+    $cabecalho .= $descricao !== '' ? '<p class="mt-2 flex-1 text-sm leading-6 text-gray-600">' . escapar($descricao) . '</p>' : '';
+    return '<article' . montarAtributos([
+        'class' => 'flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg',
+    ] + $atributos) . '>'
+        . '<div class="h-52 overflow-hidden bg-white"><img' . montarAtributos([
+            'src' => $imagem, 'alt' => $alt, 'class' => 'h-full w-full object-cover',
+        ]) . '></div><div class="flex flex-1 flex-col p-5">' . $cabecalho . $conteudo . '</div></article>';
+}
+
+function gradeResponsiva(string $conteudo, int $colunas, string $classe = '', array $atributos = []): string
+{
+    $classes = [
+        2 => 'sm:grid-cols-2',
+        3 => 'sm:grid-cols-2 lg:grid-cols-3',
+        4 => 'sm:grid-cols-2 lg:grid-cols-4',
+    ];
+    if (!isset($classes[$colunas])) {
+        throw new InvalidArgumentException('A quantidade de colunas deve ser 2, 3 ou 4.');
+    }
+    return '<div' . montarAtributos(['class' => trim('grid gap-5 ' . $classes[$colunas] . ' ' . $classe)] + $atributos)
+        . '>' . $conteudo . '</div>';
 }
 
 // Etiqueta arredondada. Cores: sucesso, alerta, perigo, neutro, info.
