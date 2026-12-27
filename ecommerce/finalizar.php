@@ -1,5 +1,7 @@
 <?php
 require_once dirname(__DIR__) . '/includes/database.php';
+require_once __DIR__ . '/catalogo.php';
+require_once __DIR__ . '/fluxos.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -8,27 +10,6 @@ function responderCheckout(int $codigoHttp, array $dados): void
     http_response_code($codigoHttp);
     echo json_encode($dados, JSON_UNESCAPED_UNICODE);
     exit;
-}
-
-function cpfCheckoutValido(string $cpf): bool
-{
-    if (strlen($cpf) !== 11 || preg_match('/^(\d)\1{10}$/', $cpf)) {
-        return false;
-    }
-
-    for ($posicao = 9; $posicao <= 10; $posicao++) {
-        $soma = 0;
-        for ($indice = 0; $indice < $posicao; $indice++) {
-            $soma += (int) $cpf[$indice] * (($posicao + 1) - $indice);
-        }
-        $digito = ($soma * 10) % 11;
-        $digito = $digito === 10 ? 0 : $digito;
-        if ($digito !== (int) $cpf[$posicao]) {
-            return false;
-        }
-    }
-
-    return true;
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -68,26 +49,19 @@ if (!isset($_SESSION['usuario_id'])) {
     }
 }
 
-$pdo = obterPdo();
 try {
-    $produtoConsulta = $pdo->prepare(
-        'SELECT id, nome_produto, tipo_produto, preco, modalidade_cobranca
-         FROM produtos
-         WHERE id = :id AND ativo = 1 AND exibir_loja = 1 AND modalidade_cobranca IS NOT NULL AND preco > 0
-         LIMIT 1'
-    );
-    $produtoConsulta->execute(['id' => $idProduto]);
-    $produto = $produtoConsulta->fetch();
+    $pdo = obterPdo();
+    $pdo->beginTransaction();
+    $produto = buscarProdutosLoja($pdo, $idProduto, true)[0] ?? null;
     if (!$produto) {
+        $pdo->rollBack();
         responderCheckout(404, ['sucesso' => false, 'mensagem' => 'Este produto não está disponível. Atualize a loja e tente novamente.']);
     }
-
-    $pdo->beginTransaction();
 
     $clienteIdSessao = (int) ($_SESSION['usuario_id'] ?? 0);
     if ($clienteIdSessao > 0) {
         $clienteConsulta = $pdo->prepare(
-            'SELECT id, cpf, nome_completo, email, telefone, possui_login
+            'SELECT id, cpf, nome_completo, email, telefone, data_nascimento, possui_login
              FROM adm_clientes WHERE id = :id LIMIT 1 FOR UPDATE'
         );
         $clienteConsulta->execute(['id' => $clienteIdSessao]);
@@ -109,7 +83,27 @@ try {
         $cliente = $clienteConsulta->fetch();
 
         if ($cliente && (int) $cliente['possui_login'] === 1) {
+            $dependentesPendentes = $_POST['dependentes'] ?? [];
+            if (!is_array($dependentesPendentes) || count($dependentesPendentes) > 9) {
+                throw new DomainException('Revise os dados dos dependentes antes de continuar.');
+            }
+            $dadosPendentes = [];
+            foreach (['nascimento_titular', 'endereco_entrega', 'data_velorio', 'hora_velorio', 'responsavel_financeiro'] as $campo) {
+                $dadosPendentes[$campo] = textoCheckout($_POST[$campo] ?? null);
+            }
+            foreach ($dependentesPendentes as $indice => $dependente) {
+                if (!is_array($dependente) || !ctype_digit((string) $indice)) {
+                    throw new DomainException('Revise os dados dos dependentes antes de continuar.');
+                }
+                foreach (['nome', 'cpf', 'parentesco', 'data_nascimento'] as $campo) {
+                    $dadosPendentes['dependentes'][$indice][$campo] = textoCheckout($dependente[$campo] ?? null);
+                }
+            }
+            if (strlen(json_encode($dadosPendentes, JSON_THROW_ON_ERROR)) > 10000) {
+                throw new DomainException('Os dados informados excedem o tamanho permitido.');
+            }
             $_SESSION['ecommerce_produto_pendente'] = (int) $produto['id'];
+            $_SESSION['ecommerce_dados_pendentes'] = ['cpf' => $cpf, 'dados' => $dadosPendentes];
             $pdo->rollBack();
             responderCheckout(409, [
                 'sucesso' => false,
@@ -150,6 +144,13 @@ try {
         }
     }
 
+    $fluxo = validarFluxoCheckout(
+        $produto,
+        $_POST,
+        $cpf,
+        $clienteIdSessao > 0 ? ($cliente['data_nascimento'] ?? null) : null
+    );
+
     $pedidoInsert = $pdo->prepare(
         "INSERT INTO pedidos (id_cliente, valor_total, status) VALUES (:id_cliente, :valor, 'simulado')"
     );
@@ -158,9 +159,9 @@ try {
 
     $itemInsert = $pdo->prepare(
         'INSERT INTO pedidos_itens
-            (id_pedido, id_produto, nome_produto, tipo_produto, modalidade_cobranca, quantidade, valor_unitario)
+            (id_pedido, id_produto, nome_produto, tipo_produto, modalidade_cobranca, quantidade, valor_unitario, data_nascimento_titular)
          VALUES
-            (:id_pedido, :id_produto, :nome, :tipo, :modalidade, 1, :valor)'
+            (:id_pedido, :id_produto, :nome, :tipo, :modalidade, 1, :valor, :nascimento_titular)'
     );
     $itemInsert->execute([
         'id_pedido' => $pedidoId,
@@ -169,7 +170,34 @@ try {
         'tipo' => $produto['tipo_produto'],
         'modalidade' => $produto['modalidade_cobranca'],
         'valor' => $produto['preco'],
+        'nascimento_titular' => $fluxo['nascimento_titular'],
     ]);
+    $itemId = (int) $pdo->lastInsertId();
+
+    if ($fluxo['dependentes'] !== []) {
+        $dependenteInsert = $pdo->prepare(
+            'INSERT INTO pedidos_dependentes (id_pedido_item, nome, cpf, data_nascimento, parentesco, responsavel_financeiro)
+             VALUES (:item, :nome, :cpf, :nascimento, :parentesco, :responsavel)'
+        );
+        foreach ($fluxo['dependentes'] as $dependente) {
+            $dependenteInsert->execute([
+                'item' => $itemId, 'nome' => $dependente['nome'], 'cpf' => $dependente['cpf'],
+                'nascimento' => $dependente['data_nascimento'], 'parentesco' => $dependente['parentesco'],
+                'responsavel' => $dependente['responsavel'],
+            ]);
+        }
+    }
+
+    if ($fluxo['entrega'] !== null) {
+        $entregaInsert = $pdo->prepare(
+            'INSERT INTO pedidos_entregas (id_pedido_item, endereco, data_hora_velorio)
+             VALUES (:item, :endereco, :data_hora)'
+        );
+        $entregaInsert->execute([
+            'item' => $itemId, 'endereco' => $fluxo['entrega']['endereco'],
+            'data_hora' => $fluxo['entrega']['data_hora'],
+        ]);
+    }
 
     $pagamentoInsert = $pdo->prepare(
         "INSERT INTO pedidos_pagamentos (id_pedido, ambiente, status, valor)
@@ -189,15 +217,20 @@ try {
     $pdo->commit();
     $_SESSION['ecommerce_ultimo_pedido'] = $pedidoId;
     $_SESSION['ecommerce_ultimo_cliente'] = $clienteId;
-    unset($_SESSION['ecommerce_produto_pendente']);
+    unset($_SESSION['ecommerce_produto_pendente'], $_SESSION['ecommerce_dados_pendentes']);
     $_SESSION['ecommerce_csrf'] = bin2hex(random_bytes(32));
 
     responderCheckout(201, [
         'sucesso' => true,
         'redirecionar' => APP_URL_BASE . '/ecommerce/?pedido=' . $pedidoId,
     ]);
+} catch (DomainException $erro) {
+    if (isset($pdo) && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    responderCheckout(400, ['sucesso' => false, 'mensagem' => $erro->getMessage()]);
 } catch (Throwable $erro) {
-    if ($pdo->inTransaction()) {
+    if (isset($pdo) && $pdo->inTransaction()) {
         $pdo->rollBack();
     }
     error_log('Falha ao registrar checkout simulado: ' . $erro->getMessage());
